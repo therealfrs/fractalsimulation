@@ -27,7 +27,7 @@ def run_simulation(num_iterations, rng=None):
     counter = {"g": 0, "b": 0, "y": 0, "r": 0, "w": 0, "k": 0}
 
     for _ in range(num_iterations):
-        for _ in range(0, 19):
+        for _ in range(20):
             draw = rng.choice(BAG)
             counter[draw] += 1
         if counter["w"] > 0 and counter["k"] > 0:

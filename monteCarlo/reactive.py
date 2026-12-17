@@ -28,7 +28,7 @@ def run_simulation(num_iterations, rng=None):
 
     for _ in range(num_iterations):
         bag = INITIAL_BAG
-        for _ in range(0, 19):
+        for _ in range(20):
             draw = rng.choice(bag)
             if draw == "g" and counter["g"] < 4:
                 bag = bag[1::]
