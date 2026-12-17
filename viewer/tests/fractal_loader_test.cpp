@@ -193,7 +193,7 @@ void test_real_repo_files() {
     EXPECT_TRUE(res.aggregate.stats.radius_of_gyration > 1.0);
   }
   {
-    const std::string path = resolve_repo_file("wxFracMap/cube27.pos");
+    const std::string path = resolve_repo_file("mstm-2.2/cube27.pos");
     const LoadResult res = load_aggregate_file(path);
     EXPECT_TRUE(res.ok);
     EXPECT_EQ(res.aggregate.format, InputFormat::Pos);
