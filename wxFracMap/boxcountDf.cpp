@@ -1,16 +1,17 @@
 /*
- * perdf.cpp
+ * boxcountDf.cpp
  * --------
  * By Mark Garro
  * Date: September 06, 2007
  */
 
-#include <iostream>
-#include <vector>
+#include <algorithm>
+#include <cassert>
+#include <cmath>
 #include <fstream>
+#include <iostream>
 #include <utility>
-#include <math.h>
-#include <assert.h>
+#include <vector>
 
 #include "settings.h"
 #include "fractal.h"
@@ -19,129 +20,123 @@
 //Mass ball counting.
 pair<double, double> Micrograph::Df()
 {
-	return boxcount_ball( points );
+	return boxcount_ball(points);
 }
-
-//Boundary ball Counting.
-//pair<double,double> Micrograph::perimeterDf()
-//{		
-//	return boxcount_ball( boundary );
-//}
 
 //Mass box counting.
 pair<double, double> Micrograph::Df_grid()
 {
-  return boxcount_grid( points );
+  return boxcount_grid(points);
 }
 
 //Boundary Box Counting.
 // Take Boundary of original image; Do box counting on this same boundary resized
 pair<double,double> Micrograph::perimeterDf_grid()
-{		
-  return boxcount_grid( boundary );
+{
+  return boxcount_grid(boundary);
 }
 
 /* Open Ball Box Counting */
 pair<double, double> Micrograph::boxcount_ball( const vector<Vector_2>& space ) const
 {
-  //TODO:  These should potentially be the cm() and Rg() of the space parameter, not of the micrograph.
+  if(space.empty() || Rg() <= 0.0)
+  {
+    return pair<double, double>(0.0, 0.0);
+  }
+
   Vector_2 center = cm();
-	vector<vector<Vector_2> > freqArr;
-	LinRegression<double,double> plot;
-	
-	vector<Vector_2> col; col.resize(0);
-	freqArr.resize( ceil(Rg()), col ); //Number of slots	
-	
-	//Sort them by radius
-	for(vector<Vector_2>::const_iterator iter = space.begin(); iter != space.end(); iter++)
+	std::size_t num_slots = static_cast<std::size_t>(std::ceil(Rg()));
+	if(num_slots == 0)
 	{
-	  //TODO: Check this.
-	  unsigned int i = floor( center.distance( *iter ) );// / _monomer_radius ); // *_monomer_radius
-		
-		if( i >= freqArr.size() ) continue; //Cutoff at the Radius of Gyration
-	  
-		//Put them in the R boxes
-		freqArr[i].push_back( (*iter) );
+	  return pair<double, double>(0.0, 0.0);
 	}
-	
+
+	vector<vector<Vector_2> > freqArr(num_slots);
+	LinRegression<double,double> plot;
+
+	//Sort them by radius
+	for(vector<Vector_2>::const_iterator iter = space.begin(); iter != space.end(); ++iter)
+	{
+	  double dist = center.distance(*iter);
+	  std::size_t i = static_cast<std::size_t>(std::floor(dist));
+
+		if(i >= freqArr.size()) continue; //Cutoff at the Radius of Gyration
+
+		//Put them in the R boxes
+		freqArr[i].push_back(*iter);
+	}
+
 	//We're now doing the log-log data plot.
-    int count = 0;
-	double Rg_i_sum = 0;
-  
-	for( unsigned int i = 0; i < freqArr.size(); i++ )
+	std::size_t count = 0;
+	double Rg_i_sum = 0.0;
+
+	for(std::size_t i = 0; i < freqArr.size(); i++)
 	{
 		count += freqArr[i].size();
-		
-		//Log goes to -inf quickly for small values.
-		//This will give NANs in the linear regression.
-		//We must filter them out.
-		//Also throw out the first couple data points as they throw off the counts.
-		for(vector<Vector_2>::iterator iter = freqArr[i].begin(); iter != freqArr[i].end(); iter++)
+		if(count == 0) continue;
+
+		for(vector<Vector_2>::const_iterator iter = freqArr[i].begin(); iter != freqArr[i].end(); ++iter)
 		{
-			//Don't reset this each iteration so that it stays N complexity, instead of N^2
 			Rg_i_sum += center.square_difference(*iter);
 		}
-		  
-		double Rg_i = sqrt(Rg_i_sum / count);
-		double Nproj_i =  count;
-		
-		if( log(Rg_i) > 1 && log(Nproj_i) > 1 ) //Small errors blow up before this value.
+
+		double Rg_i = std::sqrt(Rg_i_sum / static_cast<double>(count));
+		double Nproj_i = static_cast<double>(count);
+
+		if(Rg_i > 0.0 && Nproj_i > 0.0 && std::log(Rg_i) > 1.0 && std::log(Nproj_i) > 1.0)
 		{
-		  plot.add_x(log(Rg_i)); // Log - Log Scale
-		  plot.add_y(log(Nproj_i) );
+		  plot.add_x(std::log(Rg_i)); // Log - Log Scale
+		  plot.add_y(std::log(Nproj_i));
 		}
 	}
-  
-	
-	pair<double, double> _Df;
-	
-	_Df.first = plot.slope();
-	_Df.second = plot.Rsquared();
-  
-	return _Df;
-}
 
+	return pair<double, double>(plot.slope(), plot.Rsquared());
+}
 
 /* Box Counting */
 pair<double, double> Micrograph::boxcount_grid( const vector<Vector_2>& space ) const
 {
+  if(space.empty() || rows <= 0 || cols <= 0)
+  {
+    return pair<double, double>(0.0, 0.0);
+  }
+
   const unsigned int GRID_STEPS = 25;
-  //const int SLOPE_SEP = 20;
-  //const int MAX_DSTEPS = 1000;
-  
-  const double GRID_MIN_SIZE = 1;
-  const double GRID_MAX_SIZE = 40;
-  
+  const double GRID_MIN_SIZE = 1.0;
+  const double GRID_MAX_SIZE = 40.0;
+
   LinRegression<double, double> plot;
   vector<vector<bool> > grid;
   vector<double> volval, gridval;
   vector<bool> colResizer;
-  
-  double gratio = GRID_MAX_SIZE / GRID_MIN_SIZE;	
-  
-  for (unsigned int grids = 0; grids < GRID_STEPS; grids++)					//cycle through gridsizes
+
+  double gratio = GRID_MAX_SIZE / GRID_MIN_SIZE;
+
+  for(unsigned int grids = 0; grids < GRID_STEPS; grids++)
   {
-	double gpower=(double)grids/(double)(GRID_STEPS - 1);
-	double grid_size = (double) GRID_MIN_SIZE * pow(gratio, gpower);		//calculate current size of grid
-	int grids_on_side=(int)(max(rows, cols) / (double)grid_size);			//Square grid for this calculation.
-	
-	colResizer.resize( grids_on_side+1, false );
-	grid.clear();
-	grid.resize(grids_on_side + 1, colResizer);
-	
+	double gpower = static_cast<double>(grids) / static_cast<double>(GRID_STEPS - 1);
+	double grid_size = GRID_MIN_SIZE * std::pow(gratio, gpower);
+	int grids_on_side = static_cast<int>(std::max(rows, cols) / grid_size);
+
+	colResizer.assign(static_cast<std::size_t>(grids_on_side) + 1, false);
+	grid.assign(static_cast<std::size_t>(grids_on_side) + 1, colResizer);
+
 	assert(grid.size() == grid[0].size());
-	
-	for(vector<Vector_2>::const_iterator i = space.begin(); i < space.end(); i++)
+
+	for(vector<Vector_2>::const_iterator i = space.begin(); i != space.end(); ++i)
 	{
-	  grid[(int)floor((double)i->x/grid_size)]
-	      [(int)floor((double)i->y/grid_size)] = true;
+	  int gx = static_cast<int>(std::floor(i->x / grid_size));
+	  int gy = static_cast<int>(std::floor(i->y / grid_size));
+	  gx = std::max(0, std::min(grids_on_side, gx));
+	  gy = std::max(0, std::min(grids_on_side, gy));
+	  grid[gx][gy] = true;
 	}
-	
+
 	int volume = 0;
-	
-	for(unsigned int i = 0; i < grid.size(); i++)
+
+	for(std::size_t i = 0; i < grid.size(); i++)
 	{
-	  for(unsigned int j = 0; j < grid.size(); j++)
+	  for(std::size_t j = 0; j < grid.size(); j++)
 	  {
 		if(grid[i][j])
 		{
@@ -149,23 +144,19 @@ pair<double, double> Micrograph::boxcount_grid( const vector<Vector_2>& space ) 
 		}
 	  }
 	}
-	
-	volval.push_back(volume);
+
+	volval.push_back(static_cast<double>(volume));
 	gridval.push_back(grid_size);
   }
-  
-  if(GRID_STEPS > gridval.size() ) cout << "Error 2" << endl;
-  
+
   for(unsigned int i = 0; i < GRID_STEPS; i++)
   {
-	if(log((double)gridval[i]) > 1.0)
+	if(volval[i] > 0.0 && std::log(gridval[i]) > 1.0)
 	{
-	  plot.add_x(log((double)gridval[i]));
-	  plot.add_y(log((double)volval[i]));
+	  plot.add_x(std::log(gridval[i]));
+	  plot.add_y(std::log(volval[i]));
 	}
   }
-  
-  pair<double, double> df( -1 * plot.slope(), plot.Rsquared());
-  
-  return df;  
+
+  return pair<double, double>(-1.0 * plot.slope(), plot.Rsquared());
 }

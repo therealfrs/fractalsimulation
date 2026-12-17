@@ -1,65 +1,69 @@
 /*
- * perdf.cpp
+ * sorensenDf.cpp
  * --------
  * By Mark Garro
  * Date: September 06, 2007
  */
 
-#include <iostream>
-#include <vector>
+#include <algorithm>
+#include <cassert>
+#include <cmath>
 #include <fstream>
+#include <iostream>
 #include <utility>
-#include <math.h>
-#include <assert.h>
+#include <vector>
 
 #include "settings.h"
 #include "fractal.h"
 #include "micrograph.h"
 
 const unsigned int GRID_STEPS = 25;
-const int SLOPE_SEP = 20;
-const int MAX_DSTEPS = 1000;
-
-const double GRID_MIN_SIZE = 1;
-const double GRID_MAX_SIZE = 40;
+const double GRID_MIN_SIZE = 1.0;
+const double GRID_MAX_SIZE = 40.0;
 
 /* Sorensen Fractal Df */
 pair<double,double>
 Micrograph::perdf()
 {
+	if(points.empty() || rows <= 0 || cols <= 0)
+	{
+		return pair<double, double>(0.0, 0.0);
+	}
+
 	try
 	{
 		LinRegression<double, double> plot;
-		vector<bool> grid_col(pixels.size(), false);
-		vector<vector<bool> > grid(pixels.size(), grid_col);
+		vector<vector<bool> > grid;
 		vector<double> perimeterval, gridval;
 		vector<bool> colResizer;
 
-		double gratio = GRID_MAX_SIZE / GRID_MIN_SIZE;	
+		double gratio = GRID_MAX_SIZE / GRID_MIN_SIZE;
 
-		for (unsigned int grids = 0; grids < GRID_STEPS; grids++)					//cycle through gridsizes
+		for(unsigned int grids = 0; grids < GRID_STEPS; grids++)
 		{
-			double gpower=(double)grids/(double)(GRID_STEPS - 1);
-			double grid_size = (double) GRID_MIN_SIZE * pow(gratio, gpower);		//calculate current size of grid
-			int grids_on_side=(int)(max(rows, cols) / (double)grid_size);			//We want a square grid for this calculation.
-			
-			colResizer.resize( grids_on_side+1, false );
-		    grid.clear();
-			grid.resize(grids_on_side + 1, colResizer);
-			
+			double gpower = static_cast<double>(grids) / static_cast<double>(GRID_STEPS - 1);
+			double grid_size = GRID_MIN_SIZE * std::pow(gratio, gpower);
+			int grids_on_side = static_cast<int>(std::max(rows, cols) / grid_size);
+
+			colResizer.assign(static_cast<std::size_t>(grids_on_side) + 1, false);
+			grid.assign(static_cast<std::size_t>(grids_on_side) + 1, colResizer);
+
 			assert(grid.size() == grid[0].size());
 
-			for(vector<Vector_2>::iterator i = points.begin(); i < points.end(); i++)
+			for(vector<Vector_2>::const_iterator i = points.begin(); i != points.end(); ++i)
 			{
-				grid[(int)floor((double)i->x/grid_size)]
-					[(int)floor((double)i->y/grid_size)] = true;
+				int gx = static_cast<int>(std::floor(i->x / grid_size));
+				int gy = static_cast<int>(std::floor(i->y / grid_size));
+				gx = std::max(0, std::min(grids_on_side, gx));
+				gy = std::max(0, std::min(grids_on_side, gy));
+				grid[gx][gy] = true;
 			}
 
 			int perimeter_pts = 0;
 
-			for(unsigned int i = 0; i < grid.size(); i++)
+			for(std::size_t i = 0; i < grid.size(); i++)
 			{
-				for(unsigned int j = 0; j < grid.size(); j++)
+				for(std::size_t j = 0; j < grid.size(); j++)
 				{
 					if(i > 0 && i < (grid.size() - 1) &&
 						j > 0 && j < (grid.size() - 1))
@@ -77,37 +81,20 @@ Micrograph::perdf()
 				}
 			}
 
-			perimeterval.push_back(perimeter_pts);
+			perimeterval.push_back(static_cast<double>(perimeter_pts));
 			gridval.push_back(grid_size);
 		}
 
 		for(unsigned int i = 0; i < GRID_STEPS; i++)
 		{
-			if(i > gridval.size() - 1) cout << "Error 2" << endl;
-			if(log((double)gridval[i]) > 1.0)
+			if(perimeterval[i] > 0.0 && std::log(gridval[i]) > 1.0)
 			{
-				//TODO: Figure this out.
-				//if ( i < (GRID_STEPS - SLOPE_SEP) ) //Add it to the plot, or add it to the plot?
-				//{
-					plot.add_x(log((double)gridval[i]));
-					plot.add_y(log((double)perimeterval[i]));
-				//}
-				//else
-				//{
-				//	plot.add_x(log((double)gridval[i]));
-				//	plot.add_y(log((double)perimeterval[i]));
-				//}
+				plot.add_x(std::log(gridval[i]));
+				plot.add_y(std::log(perimeterval[i]));
 			}
 		}
 
-		pair<double, double> ret( -1 * plot.slope(),plot.Rsquared());
-
-	    //if( ret.first > 2 )
-		//{
-		//  ret.first = 1 + pow(3 - ret.first, 3.0/2.0);
-		//}
-	  
-		return ret;
+		return pair<double, double>(-1.0 * plot.slope(), plot.Rsquared());
 	}
 	catch(...)
 	{
