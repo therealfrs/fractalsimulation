@@ -38,7 +38,7 @@ def run_simulation(num_iterations, rng=None):
             question[2] += 1
         if counter["y"] > counter["r"]:
             question[3] += 1
-        if counter["g"] < (
+        if counter["g"] <= (
             counter["b"] + counter["y"] + counter["r"] + counter["w"] + counter["k"]
         ):
             question[4] += 1
