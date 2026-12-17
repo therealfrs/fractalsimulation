@@ -1,43 +1,82 @@
-#Feras Aldahlawi
-#Nov. 26
-#Monte calro simulation
-from __future__ import division
-from time import time
+# Feras Aldahlawi
+# Nov. 26
+# Monte Carlo simulation (singlets with replacement)
+import argparse
 import random
-import sys
+import time
 
-#get user input on number of iterations from command line
-numOfIterations = int(sys.argv[1])
+BAG = 44 * "g" + 20 * "b" + 15 * "y" + 11 * "r" + 2 * "w" + "k"
 
-start = time()
 
-#initialize bag (44 green, 20 blue, 15 yellow,  11 red, 2 white, 1 black
-#a counter
-#and question counter
-bag = 44*'g'+ 20*'b' + 15*'y' + 11*'r' + 2*'w' + 'k'
-counter = {'g':0, 'b':0,'y':0 ,'r':0,'w':0,'k':0}
-question = [0,0,0,0,0]
+def positive_int(value):
+    """Parse a strictly positive integer CLI argument."""
+    ivalue = int(value)
+    if ivalue <= 0:
+        raise argparse.ArgumentTypeError("must be a positive integer")
+    return ivalue
 
-for i in xrange(0,numOfIterations):
-  for j in range(0,19):
-    draw = random.choice(bag)
-    counter[draw]+=1
-  if counter['w'] >0 and counter['k'] >0: question[0]+=1
-  if counter['b'] > counter['r']: question[1]+=1
-  if counter['b'] > counter['y']: question[2]+=1
-  if counter['y'] > counter['r']: question[3]+=1
-  if counter['g'] < (counter['b']+counter['y']+counter['r']+counter['w']+counter['k']): question[4]+=1
-  for k in counter: counter[k] = 0
 
-p = [100*question[0]/numOfIterations,
-    100*question[1]/numOfIterations,
-    100*question[2]/numOfIterations,
-    100*question[3]/numOfIterations,
-    100*question[4]/numOfIterations]
+def run_simulation(num_iterations, rng=None):
+    """Run num_iterations trials of single-bead draws and return Q1..Q5 percentages."""
+    if num_iterations <= 0:
+        raise ValueError("num_iterations must be a positive integer")
+    if rng is None:
+        rng = random.Random()
 
-print ' Q1   Q2   Q3   Q4   Q5'
-print p
+    question = [0, 0, 0, 0, 0]
+    counter = {"g": 0, "b": 0, "y": 0, "r": 0, "w": 0, "k": 0}
 
-end = time()
+    for _ in range(num_iterations):
+        for _ in range(0, 19):
+            draw = rng.choice(BAG)
+            counter[draw] += 1
+        if counter["w"] > 0 and counter["k"] > 0:
+            question[0] += 1
+        if counter["b"] > counter["r"]:
+            question[1] += 1
+        if counter["b"] > counter["y"]:
+            question[2] += 1
+        if counter["y"] > counter["r"]:
+            question[3] += 1
+        if counter["g"] < (
+            counter["b"] + counter["y"] + counter["r"] + counter["w"] + counter["k"]
+        ):
+            question[4] += 1
+        for k in counter:
+            counter[k] = 0
 
-print 'it took ' +str(end-start)+ ' seconds'
+    return [100.0 * q / num_iterations for q in question]
+
+
+def parse_args(argv=None):
+    parser = argparse.ArgumentParser(
+        description="Monte Carlo singlet-draw simulation from the 93-bead bag."
+    )
+    parser.add_argument(
+        "num_iterations",
+        type=positive_int,
+        help="Number of simulation trials to run (positive integer)",
+    )
+    parser.add_argument(
+        "--seed",
+        type=int,
+        default=None,
+        help="Optional random seed for reproducible results",
+    )
+    return parser.parse_args(argv)
+
+
+def main(argv=None):
+    args = parse_args(argv)
+    start = time.time()
+    rng = random.Random(args.seed)
+    p = run_simulation(args.num_iterations, rng=rng)
+    end = time.time()
+
+    print(" Q1   Q2   Q3   Q4   Q5")
+    print(p)
+    print(f"it took {end - start} seconds")
+
+
+if __name__ == "__main__":
+    main()
