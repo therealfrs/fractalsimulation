@@ -57,15 +57,15 @@ void Fractal::orient_random(ofstream & output, unsigned int num_trials, bool sta
 	      output << length << ", ";					  // Lmax
 	      output << width << ", ";					  // Width based on length
 	      output << dim.first << ", ";                // 2d Df (Box Counting; Ball or circle)
-	      output << dim.second * dim.second << ", ";  // R-squared (of above)
+	      output << dim.second << ", ";               // R-squared (of above)
 		  
 		  output << dim_grid.first << ", ";		      // 2d Df (Box Count; Grid; not from sorrenson's code)
-	      output << abs(dim_grid.second) << ", ";     // R-squared (of above)
+	      output << dim_grid.second << ", ";          // R-squared (of above)
 		  output << perimDf_grid.first << ", ";		  // Hostraff 2Df of perimeter by definition; Take Boundary of original image; Do box counting on this same boundary resized
-	      output << abs(perimDf_grid.second) << ", "; // R-squared (of above)
+	      output << perimDf_grid.second << ", ";      // R-squared (of above)
 		  
 	      output << perDf.first << ", ";			  // 2d Perimeter Df Sorrenson; resize image, retake boundary
-	      output << abs(perDf.second) << ", ";        //R-squared (of above)
+	      output << perDf.second << ", ";             // R-squared (of above)
 	      output << _Df << ", ";                      // 3d Df
 	      output << micro.Rg() << ", ";               // 2d Rg
 	      output << _Rg ;							  // 3d Rg

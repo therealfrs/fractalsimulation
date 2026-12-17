@@ -46,15 +46,15 @@ void printAnalysis( Micrograph & micro )
   cout << length << ", ";					  // Lmax
   cout << width << ", ";					  // Width based on length
   cout << dim.first << ", ";                // 2d Df (Box Counting)
-  cout << dim.second * dim.second << ", ";  // R-squared (of above)
+  cout << dim.second << ", ";               // R-squared (of above)
   
   cout << dim_grid.first << ", ";		      //
-  cout << abs(dim_grid.second) << ", ";     // R-squared (of above)
+  cout << dim_grid.second << ", ";          // R-squared (of above)
   cout << perimDf_grid.first << ", ";		  //
-  cout << abs(perimDf_grid.second) << ", "; // R-squared (of above)
+  cout << perimDf_grid.second << ", ";      // R-squared (of above)
   
   cout << perDf.first << ", ";			  // 2d Perimeter Df Sorrenson
-  cout << abs(perDf.second) << ", ";        //R-squared (of above)
+  cout << perDf.second << ", ";             // R-squared (of above)
   cout << micro.Rg() << ", ";               // 2d Rg
   cout << endl;
 }

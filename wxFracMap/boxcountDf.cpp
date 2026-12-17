@@ -165,7 +165,7 @@ pair<double, double> Micrograph::boxcount_grid( const vector<Vector_2>& space ) 
 	}
   }
   
-  pair<double, double> df( -1 * plot.slope(), -1 * plot.Rsquared());
+  pair<double, double> df( -1 * plot.slope(), plot.Rsquared());
   
   return df;  
 }
