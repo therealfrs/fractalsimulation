@@ -1,0 +1,46 @@
+load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_library", "cc_test")
+
+cc_library(
+    name = "fractal_loader",
+    srcs = ["fractal_loader.cpp"],
+    hdrs = ["fractal_loader.h"],
+    copts = [
+        "-Wall",
+        "-Wextra",
+        "-Wpedantic",
+    ],
+    includes = ["."],
+    visibility = ["//visibility:public"],
+)
+
+cc_binary(
+    name = "fractal-viewer",
+    srcs = ["main.cpp"],
+    copts = [
+        "-Wall",
+        "-Wextra",
+        "-Wpedantic",
+    ],
+    data = ["//wxFracMap:fractal"],
+    visibility = ["//visibility:public"],
+    deps = [
+        ":fractal_loader",
+        "@raylib",
+    ],
+)
+
+cc_test(
+    name = "fractal_loader_test",
+    srcs = ["tests/fractal_loader_test.cpp"],
+    copts = [
+        "-Wall",
+        "-Wextra",
+        "-Wpedantic",
+    ],
+    data = [
+        "//Manual:sample_fractals",
+        "//mstm-2.2:cube27.pos",
+        "//wxFracMap:positions.pos",
+    ],
+    deps = [":fractal_loader"],
+)

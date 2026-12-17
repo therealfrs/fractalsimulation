@@ -76,6 +76,41 @@ CmdResult run_cmd(const string &cmd)
   return res;
 }
 
+string temp_dir()
+{
+  const char *env = std::getenv("TEST_TMPDIR");
+  if (env != NULL && *env != '\0') {
+    return string(env);
+  }
+  return "/tmp";
+}
+
+string resolve_bin(const char *env_var, const char *runfiles_rel, const char *local_fallback)
+{
+  const char *env = std::getenv(env_var);
+  if (env != NULL && *env != '\0') {
+    return string(env);
+  }
+  if (::access(runfiles_rel, X_OK) == 0) {
+    return string(runfiles_rel);
+  }
+  return string(local_fallback);
+}
+
+string shell_quote(const string &s)
+{
+  string out = "'";
+  for (std::size_t i = 0; i < s.size(); i++) {
+    if (s[i] == '\'') {
+      out += "'\\''";
+    } else {
+      out += s[i];
+    }
+  }
+  out += "'";
+  return out;
+}
+
 vector<string> split_lines(const string &s)
 {
   vector<string> lines;
@@ -270,7 +305,7 @@ bool test_structure_factor()
     CHECK(f.create_monomer());
   }
 
-  string path = "/tmp/fracmap_test_sf_" + to_string(getpid()) + ".csv";
+  string path = temp_dir() + "/fracmap_test_sf_" + to_string(getpid()) + ".csv";
   {
     ofstream out(path.c_str(), ios::trunc);
     CHECK(out.is_open());
@@ -377,7 +412,7 @@ bool test_micrograph_and_df_algorithms()
   Fractal tiny(1.82, 1.19);
   tiny.add_monomer(0.0, 0.0, 0.0);
   tiny.add_monomer(2.0, 0.0, 0.0);
-  string tiny_path = "/tmp/fracmap_test_tiny_" + to_string(getpid()) + ".csv";
+  string tiny_path = temp_dir() + "/fracmap_test_tiny_" + to_string(getpid()) + ".csv";
   {
     ofstream out(tiny_path.c_str(), ios::trunc);
     tiny.orient_random(out, 2, true);
@@ -389,14 +424,17 @@ bool test_micrograph_and_df_algorithms()
 
 bool test_cli_and_batchimage_integration()
 {
+  const string fractal_cmd = shell_quote(resolve_bin("FRACTAL_BIN", "wxFracMap/fractal", "./fractal"));
+  const string batch_cmd = shell_quote(resolve_bin("BATCHIMAGE_BIN", "wxFracMap/batchimage", "./batchimage"));
+
   // Help flag
-  CmdResult help = run_cmd("./fractal --help");
+  CmdResult help = run_cmd(fractal_cmd + " --help");
   CHECK(help.exit_code == 0);
   CHECK(help.stdout_text.find("--seed") != string::npos);
 
   // Backward-compatible MSTM .pos output + deterministic --seed
-  CmdResult r1 = run_cmd("./fractal 1.82 1.19 10 --seed 123");
-  CmdResult r2 = run_cmd("./fractal 1.82 1.19 10 --seed 123");
+  CmdResult r1 = run_cmd(fractal_cmd + " 1.82 1.19 10 --seed 123");
+  CmdResult r2 = run_cmd(fractal_cmd + " 1.82 1.19 10 --seed 123");
   CHECK(r1.exit_code == 0);
   CHECK(r1.stdout_text == r2.stdout_text);
   vector<string> pos_lines = split_lines(r1.stdout_text);
@@ -411,20 +449,20 @@ bool test_cli_and_batchimage_integration()
   }
 
   // Single-arg default Df/kf
-  CmdResult single = run_cmd("./fractal 8 --seed 7");
+  CmdResult single = run_cmd(fractal_cmd + " 8 --seed 7");
   CHECK(single.exit_code == 0);
   CHECK(split_lines(single.stdout_text).size() == 8);
 
   // CSV format
-  CmdResult csv = run_cmd("./fractal 1.82 1.19 6 --seed 5 --format csv");
+  CmdResult csv = run_cmd(fractal_cmd + " 1.82 1.19 6 --seed 5 --format csv");
   CHECK(csv.exit_code == 0);
   vector<string> csv_lines = split_lines(csv.stdout_text);
   CHECK(csv_lines.size() == 6);
   CHECK(csv_lines[0].find(',') != string::npos);
 
   // --micrograph with --trials and --unstable
-  string mg_path = "/tmp/fracmap_cli_mg_" + to_string(getpid()) + ".csv";
-  CmdResult mg = run_cmd("./fractal 1.82 1.19 15 --seed 11 --micrograph " + mg_path + " --trials 3 --unstable");
+  string mg_path = temp_dir() + "/fracmap_cli_mg_" + to_string(getpid()) + ".csv";
+  CmdResult mg = run_cmd(fractal_cmd + " 1.82 1.19 15 --seed 11 --micrograph " + shell_quote(mg_path) + " --trials 3 --unstable");
   CHECK(mg.exit_code == 0);
   {
     ifstream in(mg_path.c_str());
@@ -436,8 +474,8 @@ bool test_cli_and_batchimage_integration()
   std::remove(mg_path.c_str());
 
   // --structure-factor CLI flag
-  string sf_path = "/tmp/fracmap_cli_sf_" + to_string(getpid()) + ".csv";
-  CmdResult sf = run_cmd("./fractal 1.82 1.19 12 --seed 11 --structure-factor " + sf_path);
+  string sf_path = temp_dir() + "/fracmap_cli_sf_" + to_string(getpid()) + ".csv";
+  CmdResult sf = run_cmd(fractal_cmd + " 1.82 1.19 12 --seed 11 --structure-factor " + shell_quote(sf_path));
   CHECK(sf.exit_code == 0);
   {
     ifstream in(sf_path.c_str());
@@ -448,17 +486,17 @@ bool test_cli_and_batchimage_integration()
   std::remove(sf_path.c_str());
 
   // CLI error handling (non-zero exit codes)
-  CHECK(run_cmd("./fractal 2>/dev/null").exit_code != 0);
-  CHECK(run_cmd("./fractal 0.5 1.19 10 2>/dev/null").exit_code != 0);
-  CHECK(run_cmd("./fractal 3.5 1.19 10 2>/dev/null").exit_code != 0);
-  CHECK(run_cmd("./fractal 1.82 0 10 2>/dev/null").exit_code != 0);
-  CHECK(run_cmd("./fractal 1.82 1.19 0 2>/dev/null").exit_code != 0);
-  CHECK(run_cmd("./fractal 1.82 abc 10 2>/dev/null").exit_code != 0);
-  CHECK(run_cmd("./fractal 1.82 1.19 10 --bogus 2>/dev/null").exit_code != 0);
-  CHECK(run_cmd("./fractal 1.82 1.19 10 --seed 2>/dev/null").exit_code != 0);
+  CHECK(run_cmd(fractal_cmd + " 2>/dev/null").exit_code != 0);
+  CHECK(run_cmd(fractal_cmd + " 0.5 1.19 10 2>/dev/null").exit_code != 0);
+  CHECK(run_cmd(fractal_cmd + " 3.5 1.19 10 2>/dev/null").exit_code != 0);
+  CHECK(run_cmd(fractal_cmd + " 1.82 0 10 2>/dev/null").exit_code != 0);
+  CHECK(run_cmd(fractal_cmd + " 1.82 1.19 0 2>/dev/null").exit_code != 0);
+  CHECK(run_cmd(fractal_cmd + " 1.82 abc 10 2>/dev/null").exit_code != 0);
+  CHECK(run_cmd(fractal_cmd + " 1.82 1.19 10 --bogus 2>/dev/null").exit_code != 0);
+  CHECK(run_cmd(fractal_cmd + " 1.82 1.19 10 --seed 2>/dev/null").exit_code != 0);
 
   // batchimage integration test
-  string mat_path = "/tmp/fracmap_test_mat_" + to_string(getpid()) + ".txt";
+  string mat_path = temp_dir() + "/fracmap_test_mat_" + to_string(getpid()) + ".txt";
   {
     ofstream mat(mat_path.c_str(), ios::trunc);
     for (int r = 0; r < 60; r++) {
@@ -468,15 +506,15 @@ bool test_cli_and_batchimage_integration()
       }
     }
   }
-  CmdResult bi = run_cmd("./batchimage " + mat_path);
+  CmdResult bi = run_cmd(batch_cmd + " " + shell_quote(mat_path));
   std::remove(mat_path.c_str());
   CHECK(bi.exit_code == 0);
   vector<string> bi_lines = split_lines(bi.stdout_text);
   CHECK(bi_lines.size() == 2);
   CHECK(bi_lines[0].find("Area") != string::npos);
 
-  CHECK(run_cmd("./batchimage 2>/dev/null").exit_code != 0);
-  CHECK(run_cmd("./batchimage /nonexistent_matrix_file.txt 2>/dev/null").exit_code != 0);
+  CHECK(run_cmd(batch_cmd + " 2>/dev/null").exit_code != 0);
+  CHECK(run_cmd(batch_cmd + " /nonexistent_matrix_file.txt 2>/dev/null").exit_code != 0);
 
   return true;
 }

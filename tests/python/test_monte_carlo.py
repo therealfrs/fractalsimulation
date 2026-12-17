@@ -8,7 +8,7 @@ import subprocess
 import sys
 import unittest
 
-REPO_ROOT = Path(__file__).resolve().parents[2]
+REPO_ROOT = Path(__file__).absolute().parents[2]
 MONTE_CARLO_DIR = REPO_ROOT / "monteCarlo"
 if str(MONTE_CARLO_DIR) not in sys.path:
     sys.path.insert(0, str(MONTE_CARLO_DIR))

@@ -1,0 +1,92 @@
+load("@gcc_toolchain//rules_fortran:defs.bzl", "fortran_binary")
+load("@rules_shell//shell:sh_test.bzl", "sh_test")
+
+exports_files([
+    "cube27.pos",
+    "cyl3000fvp5.pos",
+    "cylslab3000.pos",
+    "mstm.inp",
+])
+
+fortran_binary(
+    name = "mstm.out",
+    srcs = ["mstm-main-v2.2.f90"],
+    features = ["static_libgfortran"],
+    fopts = [
+        "-O2",
+        "-ffree-line-length-none",
+        "-fallow-argument-mismatch",
+        "-Wno-unused-variable",
+        "-Wno-unused-dummy-argument",
+    ],
+    modules = {
+        "mpidefs-serial.f90": "mpidefs.mod",
+        "mstm-intrinsics.f90": "intrinsics.mod",
+        "mstm-modules-v2.2.f90": ";".join([
+            "numconstants.mod",
+            "specialfuncs.mod",
+            "mpidata.mod",
+            "spheredata.mod",
+            "miecoefdata.mod",
+            "translation.mod",
+            "scatprops.mod",
+            "nearfield.mod",
+            "solver.mod",
+        ]),
+    },
+    visibility = ["//visibility:public"],
+)
+
+alias(
+    name = "mstm",
+    actual = ":mstm.out",
+    visibility = ["//visibility:public"],
+)
+
+genrule(
+    name = "mstm_mpi",
+    srcs = [
+        "mpidefs-parallel.f90",
+        "mstm-intrinsics.f90",
+        "mstm-modules-v2.2.f90",
+        "mstm-main-v2.2.f90",
+    ],
+    outs = ["mstm-mpi.out"],
+    cmd = """
+        set -euo pipefail
+        if ! command -v mpif90 >/dev/null 2>&1; then
+            echo "Error: mpif90 is required to build //mstm-2.2:mstm_mpi" >&2
+            exit 1
+        fi
+        TMPD=$$(mktemp -d)
+        trap 'rm -rf "$$TMPD"' EXIT
+        ALLOW_FLAG=""
+        if mpif90 -fallow-argument-mismatch -x f95 -fsyntax-only /dev/null >/dev/null 2>&1; then
+            ALLOW_FLAG="-fallow-argument-mismatch"
+        fi
+        FFLAGS="-O2 -ffree-line-length-none -Wall -Wno-unused-variable -Wno-unused-dummy-argument $$ALLOW_FLAG"
+        for src in $(SRCS); do
+            cp "$$src" "$$TMPD/"
+        done
+        OUT_ABS=$$(cd "$$(dirname $@)" && pwd)/$$(basename $@)
+        (
+            cd "$$TMPD"
+            mpif90 $$FFLAGS -c mpidefs-parallel.f90 -o mpidefs-parallel.o
+            mpif90 $$FFLAGS -c mstm-intrinsics.f90 -o mstm-intrinsics.o
+            mpif90 $$FFLAGS -c mstm-modules-v2.2.f90 -o mstm-modules-v2.2.o
+            mpif90 $$FFLAGS -c mstm-main-v2.2.f90 -o mstm-main-v2.2.o
+            mpif90 $$FFLAGS -o "$$OUT_ABS" mpidefs-parallel.o mstm-intrinsics.o mstm-modules-v2.2.o mstm-main-v2.2.o
+        )
+    """,
+    executable = True,
+    tags = ["manual"],
+)
+
+sh_test(
+    name = "mstm_smoke_test",
+    srcs = ["mstm_smoke_test.sh"],
+    data = [":mstm.out"],
+    env = {
+        "MSTM_BIN": "$(rootpath :mstm.out)",
+    },
+)

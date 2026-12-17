@@ -5,7 +5,7 @@ import sys
 import tempfile
 import unittest
 
-REPO_ROOT = Path(__file__).resolve().parents[2]
+REPO_ROOT = Path(__file__).absolute().parents[2]
 WXFRACMAP_DIR = REPO_ROOT / "wxFracMap"
 if str(WXFRACMAP_DIR) not in sys.path:
     sys.path.insert(0, str(WXFRACMAP_DIR))

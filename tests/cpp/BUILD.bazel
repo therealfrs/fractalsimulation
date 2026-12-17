@@ -1,0 +1,20 @@
+load("@rules_cc//cc:defs.bzl", "cc_test")
+
+cc_test(
+    name = "fracmap_test",
+    srcs = ["test_main.cpp"],
+    copts = [
+        "-Wall",
+        "-Wextra",
+        "-Wpedantic",
+    ],
+    data = [
+        "//wxFracMap:batchimage",
+        "//wxFracMap:fractal",
+    ],
+    env = {
+        "BATCHIMAGE_BIN": "$(rootpath //wxFracMap:batchimage)",
+        "FRACTAL_BIN": "$(rootpath //wxFracMap:fractal)",
+    },
+    deps = ["//wxFracMap:fracmap_core"],
+)

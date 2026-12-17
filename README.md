@@ -2,7 +2,7 @@
 
 A modernized, Linux-ready research toolkit coupling **3D fractal aggregate generation & morphology analysis** (**FracMAP / `wxFracMap`**) with **exact multiple-sphere electromagnetic scattering** (**MSTM v2.2**), an interactive **3D raylib viewer** (**`viewer/`**), and **companion Monte Carlo probability simulations** (**`monteCarlo/`**).
 
-Originally assembled for **Feras Aldahlawi's** 2011–2012 undergraduate physics thesis work at Seattle University (building on the Desert Research Institute / University of Nevada, Reno **FracMAP** package by M. Garro, S. Chancellor, R. K. Chakrabarty, H. Moosmüller, and C. M. Herald, and **MSTM v2.2** by D. W. Mackowski and M. I. Mishchenko), the codebase has been audited and updated for modern Linux (`g++` C++17, Python 3, CMake + raylib 5.5, and `gfortran`) with comprehensive automated tests.
+Originally assembled for **Feras Aldahlawi's** 2011–2012 undergraduate physics thesis work at Seattle University (building on the Desert Research Institute / University of Nevada, Reno **FracMAP** package by M. Garro, S. Chancellor, R. K. Chakrabarty, H. Moosmüller, and C. M. Herald, and **MSTM v2.2** by D. W. Mackowski and M. I. Mishchenko), the codebase has been audited and modernized with a unified **Bazel 9 (Bzlmod)** build (`g++`/C++17, hermetic Python 3.13, raylib 5.5, and hermetic `gfortran`) and comprehensive automated tests.
 
 ---
 
@@ -103,11 +103,19 @@ flowchart LR
 ```text
 .
 ├── README.md                          # This guide
-├── .gitignore                         # Ignores build outputs, *.o, *.mod, viewer/build/, etc.
+├── MODULE.bazel                       # Bazel 9 (Bzlmod) dependencies, Python, gfortran & raylib 5.5
+├── BUILD.bazel                        # Root convenience aliases (:fractal, :batchimage, :fractal-viewer, :mstm)
+├── .bazelrc                           # Bazel C++17, Bzlmod, and --config=opt settings
+├── .bazelversion                      # Pinned Bazel version (9.3.3)
+├── .gitignore                         # Ignores /bazel-*, user.bazelrc, *.o, *.mod, runtime files, etc.
 ├── manual.pdf                         # Legacy root duplicate of Manual/manual.pdf (identical)
 │
+├── third_party/                       # Third-party Bazel build definitions
+│   ├── BUILD.bazel
+│   └── raylib.BUILD                   # Bazel build rules for raylib 5.5
+│
 ├── wxFracMap/                         # C++17 FracMAP generator, morphology analyzer & pipeline
-│   ├── Makefile                       # Linux g++ build: all (fractal, batchimage), test, clean
+│   ├── BUILD.bazel                    # Bazel targets: fracmap_core, fractal, batchimage, regex, script
 │   ├── main.cpp                       # CLI & interactive menu entrypoint for `fractal`
 │   ├── fractal.h, fractal.cpp         # Tunable Monte Carlo 3D aggregate generator (Df, kf, N)
 │   ├── 3dstructure.cpp                # 3D structure factor S(q) via radial/angular sampling
@@ -125,32 +133,37 @@ flowchart LR
 │   └── unix_fractal.xcodeproj/, unix_fractal_final.sln, unix_fractal_final.vcproj
 │
 ├── mstm-2.2/                          # Canonical MSTM v2.2 Fortran-90 electromagnetic scattering solver
-│   ├── Makefile                       # Serial (`make`) and MPI (`make mpi`) gfortran builds -> mstm.out
+│   ├── BUILD.bazel                    # Bazel targets: mstm.out (hermetic gfortran), mstm_mpi, mstm_smoke_test
 │   ├── mstm-main-v2.2.f90             # Standard MSTM v2.2 main program
 │   ├── mstm-generic-main-v2.2.f90     # Customizable main program template
 │   ├── mstm-modules-v2.2.f90          # Core VSWF, translation, T-matrix, & solver modules
 │   ├── mstm-intrinsics.f90            # Standard Fortran 95/2003 timing & CLI arg wrappers
 │   ├── mpidefs-serial.f90             # Serial stub implementation of MPI layer
 │   ├── mpidefs-parallel.f90           # MPI parallel implementation
+│   ├── mstm_smoke_test.sh             # Bazel smoke test for mstm.out
 │   ├── mstm.inp                       # Default MSTM v2.2 input file
 │   ├── cube27.pos, cyl3000fvp5.pos, cylslab3000.pos   # Sample sphere-ensemble geometries
 │   ├── mstm-manual-2011-v2.2.pdf      # Official MSTM v2.2 user manual (45 pages)
 │   └── mstm_gallery.pdf               # Sample near-field |E|^2 and E-field visualizations
 │
 ├── viewer/                            # Modern Linux C++17 + raylib 3D fractal aggregate viewer
-│   ├── CMakeLists.txt                 # Uses find_package(raylib) or FetchContent (raylib 5.5)
+│   ├── BUILD.bazel                    # Bazel targets: fractal_loader, fractal-viewer, fractal_loader_test
 │   ├── fractal_loader.h/.cpp          # Pure C++17 parser (.pos, .csv, x y z) & Rg/COM statistics
 │   ├── main.cpp                       # Interactive raylib 3D shaded-sphere viewer & PNG screenshotter
-│   └── tests/fractal_loader_test.cpp  # CTest unit tests for parser & math accuracy
+│   └── tests/fractal_loader_test.cpp  # Unit tests for parser & math accuracy
 │
 ├── tests/                             # Automated test suites
-│   ├── cpp/test_main.cpp              # C++ unit & integration tests (run via `make -C wxFracMap test`)
+│   ├── cpp/
+│   │   ├── BUILD.bazel                # Bazel cc_test: fracmap_test
+│   │   └── test_main.cpp              # C++ unit & integration tests
 │   └── python/                        # Python stdlib `unittest` suite
+│       ├── BUILD.bazel                # Bazel py_test targets
 │       ├── test_monte_carlo.py        # Tests singlets, reactive, quintets, and newbag
 │       ├── test_regex.py              # Tests regex.py MSTM input rewriting & edge cases
 │       └── test_script_sh.py          # Tests script.sh CLI validation & mocked pipeline run
 │
 ├── monteCarlo/                        # Companion Python 3 physics class Monte Carlo simulations
+│   ├── BUILD.bazel                    # Bazel py_binary & py_library targets
 │   ├── singlets.py                    # 20 independent single draws with replacement
 │   ├── reactive.py                    # 20 draws with reactive green-marble depletion (up to 4)
 │   ├── quintets.py                    # 4 draws of 5-marble samples without replacement per grab
@@ -158,6 +171,7 @@ flowchart LR
 │   └── q_out1e*.txt, r_out1e7.txt, s_out1e7.txt   # Preserved historical 2010 benchmark outputs
 │
 └── Manual/                            # Original thesis documentation & seminar artifacts
+    ├── BUILD.bazel                    # Exports sample fractal fixtures for Bazel tests
     ├── manual.pdf                     # Canonical 2012 setup guide (Feras Aldahlawi)
     └── presentation/
         ├── fractal seminar.ppt        # 14-slide seminar presentation (flowcharts, equations, bash)
@@ -170,50 +184,57 @@ flowchart LR
 
 ### Prerequisites
 
-- **C++17 & Build tools**: `g++` (GCC with C++17 support), `make`, `cmake` (3.16+)
-- **Python**: `python3` (standard library only; no third-party pip packages required)
-- **Shell**: `bash`
-- **raylib 3D Viewer dependencies**: OpenGL / X11 / Wayland development libraries (e.g., `libgl1-mesa-dev`, `libx11-dev`, `libxrandr-dev`, `libxinerama-dev`, `libxcursor-dev`, `libxi-dev`, `libwayland-dev`, `libxkbcommon-dev`). If `raylib` is not installed system-wide, CMake automatically fetches raylib 5.5 via `FetchContent`. Use `xvfb-run` if rendering screenshots on a headless server without an active `DISPLAY`.
-- **Fortran (for MSTM v2.2)**: `gfortran` (serial build) and optionally `mpif90` (OpenMPI / MPICH for parallel MPI build).
+- **Bazel**: `bazel` / `bazelisk` (pinned to Bazel `9.3.3` via `.bazelversion`)
+- **C++17 host toolchain**: `g++` or `clang++` (C++17 support)
+- **Hermetic toolchains (managed automatically by Bazel)**: Python `3.13` (`rules_python`), `raylib` `5.5` (`http_archive`), and `gfortran` (`gcc_toolchain`) — no manual `pip`, `cmake`, or `gfortran` installation is required for standard builds and tests.
+- **raylib 3D Viewer system libraries**: OpenGL and X11 development headers/libraries (`libgl1-mesa-dev`, `libx11-dev`). Use `xvfb-run` if rendering screenshots on a headless server without an active `DISPLAY`.
+- **Optional MPI build**: `mpif90` (OpenMPI / MPICH) if building the manual `//mstm-2.2:mstm_mpi` target.
+
+Build everything in the repository at once (or pass `--config=opt` for optimized `-O2` builds):
+
+```bash
+bazel build //...
+bazel build --config=opt //...
+```
 
 ---
 
 ### 1. Building & Running `wxFracMap/fractal` and `wxFracMap/batchimage`
 
-Compile both C++ tools (with `-std=c++17 -Wall -Wextra -pedantic -O2 -g`):
+Compile both C++17 tools (built with `-std=c++17 -Wall -Wextra -Wpedantic`):
 
 ```bash
-make -C wxFracMap clean all batchimage
+bazel build //wxFracMap:fractal //wxFracMap:batchimage
+# Or via root aliases:
+bazel build //:fractal //:batchimage
 ```
-
-This creates `wxFracMap/fractal` and `wxFracMap/batchimage`.
 
 #### Generating Fractals & Analyzing Morphology (`wxFracMap/fractal`)
 
-By default, `./wxFracMap/fractal <Df> <kf> <N>` prints MSTM-formatted sphere positions (`1.   x   y   z   1.   1.`) to stdout so it plugs directly into `positions.pos` and MSTM:
+By default, `bazel run //wxFracMap:fractal -- <Df> <kf> <N>` prints MSTM-formatted sphere positions (`1.   x   y   z   1.   1.`) to stdout so it plugs directly into `positions.pos` and MSTM:
 
 ```bash
 # Default MSTM .pos output to stdout (Df in [1.0, 3.0], kf > 0, integer N > 0)
-./wxFracMap/fractal 1.82 2.3 300 > positions.pos
+bazel run //wxFracMap:fractal -- 1.82 2.3 300 > positions.pos
 
 # Shorthand using default Df=1.82, kf=1.19
-./wxFracMap/fractal 300
+bazel run //wxFracMap:fractal -- 300
 
 # Deterministic CSV output with fixed PRNG seed
-./wxFracMap/fractal 1.82 2.3 300 --seed 42 --format csv > aggregate.csv
+bazel run //wxFracMap:fractal -- 1.82 2.3 300 --seed 42 --format csv > aggregate.csv
 
 # Compute 3D structure factor S(q) -> qspace.csv (columns: Qcount, Qval, Angsum in log space)
-./wxFracMap/fractal 1.82 2.3 300 --seed 42 --structure-factor qspace.csv > positions.pos
+bazel run //wxFracMap:fractal -- 1.82 2.3 300 --seed 42 --structure-factor qspace.csv > positions.pos
 
 # Run 2D micrograph projection analysis (25 stable-facet orientations by default)
-./wxFracMap/fractal 1.82 2.3 300 --seed 42 --micrograph micrograph.csv
+bazel run //wxFracMap:fractal -- 1.82 2.3 300 --seed 42 --micrograph micrograph.csv
 
 # Customize trial count or use unsettled random orientations instead of stable facets
-./wxFracMap/fractal 1.82 2.3 300 --micrograph micrograph.csv --trials 50 --unstable
+bazel run //wxFracMap:fractal -- 1.82 2.3 300 --micrograph micrograph.csv --trials 50 --unstable
 
 # Launch the legacy interactive menu or view full CLI help
-./wxFracMap/fractal --menu
-./wxFracMap/fractal --help
+bazel run //wxFracMap:fractal -- --menu
+bazel run //wxFracMap:fractal -- --help
 ```
 
 | Flag | Description |
@@ -234,18 +255,17 @@ By default, `./wxFracMap/fractal <Df> <kf> <N>` prints MSTM-formatted sphere pos
 `batchimage` reads a whitespace-delimited 2D image matrix (e.g., exported from ImageJ, where `0` marks an occupied aggregate pixel) and prints projected area, perimeter, $L_{\max}$, width, four 2D fractal dimension estimates (mass ball-counting, mass grid, perimeter grid, and Sorensen perimeter) with $R^2$ values, and 2D $R_g$:
 
 ```bash
-./wxFracMap/batchimage <image_matrix_file>
+bazel run //wxFracMap:batchimage -- /path/to/image_matrix_file.txt
 ```
 
 ---
 
 ### 2. Building & Running the 3D Raylib Viewer (`viewer/`)
 
-Build out-of-tree using CMake:
+Build with Bazel (automatically fetches and compiles raylib 5.5):
 
 ```bash
-cmake -S viewer -B /tmp/fractal-viewer-build
-cmake --build /tmp/fractal-viewer-build -j
+bazel build //viewer:fractal-viewer
 ```
 
 #### Viewing Aggregates
@@ -254,16 +274,16 @@ cmake --build /tmp/fractal-viewer-build -j
 
 ```bash
 # Visualize a sample thesis aggregate
-/tmp/fractal-viewer-build/fractal-viewer --file Manual/presentation/fractals/1.82-2.3-300.csv
+bazel run //viewer:fractal-viewer -- --file Manual/presentation/fractals/1.82-2.3-300.csv
 
 # Visualize an MSTM .pos file
-/tmp/fractal-viewer-build/fractal-viewer --file wxFracMap/positions.pos
+bazel run //viewer:fractal-viewer -- --file wxFracMap/positions.pos
 
 # Generate a fresh aggregate on the fly using wxFracMap/fractal and view it immediately
-/tmp/fractal-viewer-build/fractal-viewer --generate 1.8 2.3 100 --fractal-bin wxFracMap/fractal
+bazel run //viewer:fractal-viewer -- --generate 1.8 2.3 100
 
 # Render a single PNG screenshot and exit (use `xvfb-run -a` if no DISPLAY is available)
-/tmp/fractal-viewer-build/fractal-viewer --file Manual/presentation/fractals/1.82-2.3-300.csv --screenshot /tmp/fractal-300.png
+xvfb-run -a bazel run //viewer:fractal-viewer -- --file Manual/presentation/fractals/1.82-2.3-300.csv --screenshot /tmp/fractal-300.png
 ```
 
 #### Interactive Viewer Controls
@@ -286,48 +306,40 @@ cmake --build /tmp/fractal-viewer-build -j
 
 ### 3. Building & Running MSTM v2.2 (`mstm-2.2/`)
 
-Build the Fortran-90 Multiple Sphere T-Matrix solver using `gfortran` (auto-detecting `-fallow-argument-mismatch` for GCC 10+ when needed):
+Build the Fortran-90 Multiple Sphere T-Matrix solver using Bazel's hermetic `gfortran` toolchain (`static_libgfortran` enabled):
 
 ```bash
-# Serial build -> mstm-2.2/mstm.out
-make -C mstm-2.2
+# Serial build -> bazel-bin/mstm-2.2/mstm.out
+bazel build //mstm-2.2:mstm.out
 
-# Optional MPI parallel build (requires mpif90) -> mstm-2.2/mstm.out
-make -C mstm-2.2 mpi
-
-# Clean Fortran objects and modules
-make -C mstm-2.2 clean
+# Optional MPI parallel build (requires system mpif90) -> bazel-bin/mstm-2.2/mstm-mpi.out
+bazel build //mstm-2.2:mstm_mpi
 ```
 
 Run MSTM directly on an input file (see `mstm-2.2/mstm-manual-2011-v2.2.pdf` for all input keywords):
 
 ```bash
 cd mstm-2.2
-./mstm.out mstm.inp
+../bazel-bin/mstm-2.2/mstm.out mstm.inp
 ```
 
 ---
 
 ### 4. Running the FracMAP -> MSTM Automation Pipeline
 
-Inside `wxFracMap/`, `script.sh` automates aggregate generation, updates `number_spheres` in `wxFracMap/mstm.inp` via `regex.py`, invokes `mstm.out` (looking for `./mstm.out` or `../mstm-2.2/mstm.out`), and copies the resulting MSTM output into `wxFracMap/run1/<i>.txt`:
+`//wxFracMap:script` (`wxFracMap/script.sh`) automates aggregate generation, updates `number_spheres` in `wxFracMap/mstm.inp` via `regex.py`, invokes `mstm.out`, and copies the resulting MSTM output into `wxFracMap/run1/<i>.txt`:
 
 ```bash
-# Ensure both wxFracMap/fractal and mstm-2.2/mstm.out are built first
-make -C wxFracMap all
-make -C mstm-2.2
-
-# Run the automated pipeline from inside wxFracMap/
-cd wxFracMap
-./script.sh <Df> <kf> <N> [num_runs]
+# Run the automated pipeline inside wxFracMap/ via Bazel
+(cd wxFracMap && bazel run //wxFracMap:script -- <Df> <kf> <N> [num_runs])
 # Example: 3 runs of 50-monomer aggregates with Df=1.82, kf=2.3
-./script.sh 1.82 2.3 50 3
+(cd wxFracMap && bazel run //wxFracMap:script -- 1.82 2.3 50 3)
 ```
 
-You can also invoke `regex.py` standalone to update `number_spheres` in any MSTM `.inp` file:
+You can also invoke `regex.py` standalone via Bazel to update `number_spheres` in any MSTM `.inp` file:
 
 ```bash
-python3 wxFracMap/regex.py wxFracMap/mstm.inp 50
+bazel run //wxFracMap:regex -- "$PWD/wxFracMap/mstm.inp" 50
 ```
 
 ---
@@ -338,39 +350,36 @@ These scripts simulate drawing 20 colored marbles per trial from a 93-marble bag
 
 ```bash
 # 20 independent draws with replacement
-python3 monteCarlo/singlets.py 10000 --seed 42
+bazel run //monteCarlo:singlets -- 10000 --seed 42
 
 # 20 draws with reactive green depletion (removes up to 4 drawn green marbles per trial)
-python3 monteCarlo/reactive.py 10000 --seed 42
+bazel run //monteCarlo:reactive -- 10000 --seed 42
 
 # 4 grabs of 5 marbles without replacement per grab (20 total)
-python3 monteCarlo/quintets.py 10000 --seed 42
+bazel run //monteCarlo:quintets -- 10000 --seed 42
 
 # Dr. Jeffery Brown's reference object-oriented simulator (non-interactive or interactive)
-python3 monteCarlo/newbag.py --strategy Quintets --pulls 20 --trials 10000 --seed 42
-python3 monteCarlo/newbag.py   # interactive prompt
+bazel run //monteCarlo:newbag -- --strategy Quintets --pulls 20 --trials 10000 --seed 42
+bazel run //monteCarlo:newbag   # interactive prompt
 ```
 
 ---
 
 ## Running the Test Suite
 
-Run all automated tests for the C++ core, raylib 3D viewer loader, Python pipeline/Monte Carlo scripts, and Bash automation script:
+Run all automated tests (C++ core & CLI integration, raylib viewer loader, MSTM Fortran smoke test, Python `monteCarlo`/`regex.py`/`script.sh` suites) via Bazel:
 
 ```bash
-# 1. C++ unit & integration tests (builds fractal, batchimage, and test_runner)
-make -C wxFracMap clean all batchimage test
+bazel test //...
+```
 
-# 2. Raylib viewer loader unit tests
-cmake -S viewer -B /tmp/fractal-viewer-build
-cmake --build /tmp/fractal-viewer-build -j
-ctest --test-dir /tmp/fractal-viewer-build --output-on-failure
+Or run individual test targets:
 
-# 3. Python 3 unit & integration tests (monteCarlo, regex.py, mocked script.sh)
-python3 -m unittest discover -s tests/python -v
-
-# 4. Bash syntax verification for pipeline script
-bash -n wxFracMap/script.sh
+```bash
+bazel test //tests/cpp:fracmap_test
+bazel test //viewer:fractal_loader_test
+bazel test //mstm-2.2:mstm_smoke_test
+bazel test //tests/python:test_monte_carlo //tests/python:test_regex //tests/python:test_script_sh
 ```
 
 ---
@@ -409,7 +418,8 @@ bash -n wxFracMap/script.sh
 
 ### Summary of Modernization Improvements
 
-- **C++17 core (`wxFracMap/`, `tests/cpp/`)**: Modernized `wxFracMap/Makefile` for Linux `g++`, cleaned up all compiler warnings (`-Wall -Wextra -pedantic`), fixed mathematical/geometric/memory bugs (`LinRegression` stale cache & $R^2$ vs. Pearson $r$, `VectorToMatrix` anti-parallel inversion bug, 3D `tri_area` resolution, `3dstructure.cpp` $S(q)$ normalization precedence, `orientation.cpp` convex-hull facet traversal typo, `micrograph.cpp` boundary scan & bounds checks, `imagejComp.cpp` validation, and `main.cpp` CLI flags & buffer safety), retired the redundant broken root `mainnew.cpp` (whose batch micrograph capability is now exposed via `wxFracMap/fractal --micrograph --trials`), and added `.gitignore` while removing tracked build/IDE/temp artifacts.
-- **MSTM & Automation (`mstm-2.2/`, `wxFracMap/script.sh`, `wxFracMap/regex.py`)**: Deduplicated MSTM v2.2 files out of `wxFracMap/` so `mstm-2.2/` is the single canonical source, updated `mstm-intrinsics.f90` to standard Fortran 95/2003 intrinsics, added `mstm-2.2/Makefile` (serial & MPI), hardened `regex.py` and `script.sh` with strict validation and dynamic `output_file` lookup, and added `tests/python/`.
+- **Unified Bazel 9 (Bzlmod) build system**: Replaced the separate Makefiles (`wxFracMap/Makefile`, `mstm-2.2/Makefile`) and `viewer/CMakeLists.txt` with `MODULE.bazel`, `.bazelrc`, `.bazelversion`, `third_party/raylib.BUILD`, and per-package `BUILD.bazel` files providing a single `bazel build //...` and `bazel test //...` workflow with hermetic Python 3.13 (`rules_python`) and `gfortran` (`gcc_toolchain`).
+- **C++17 core (`wxFracMap/`, `tests/cpp/`)**: Cleaned up all compiler warnings (`-Wall -Wextra -Wpedantic`), fixed mathematical/geometric/memory bugs (`LinRegression` stale cache & $R^2$ vs. Pearson $r$, `VectorToMatrix` anti-parallel inversion bug, 3D `tri_area` resolution, `3dstructure.cpp` $S(q)$ normalization precedence, `orientation.cpp` convex-hull facet traversal typo, `micrograph.cpp` boundary scan & bounds checks, `imagejComp.cpp` validation, and `main.cpp` CLI flags & buffer safety), retired the redundant broken root `mainnew.cpp` (whose batch micrograph capability is now exposed via `wxFracMap/fractal --micrograph --trials`), and added `.gitignore` while removing tracked build/IDE/temp artifacts.
+- **MSTM & Automation (`mstm-2.2/`, `wxFracMap/script.sh`, `wxFracMap/regex.py`)**: Deduplicated MSTM v2.2 files out of `wxFracMap/` so `mstm-2.2/` is the single canonical source, updated `mstm-intrinsics.f90` to standard Fortran 95/2003 intrinsics, added `mstm-2.2/mstm_smoke_test.sh` and Bazel serial/MPI targets, hardened `regex.py` and `script.sh` with strict validation and dynamic `output_file` lookup, and added `tests/python/`.
 - **Monte Carlo (`monteCarlo/`)**: Ported all four scripts to Python 3, added `--seed` and non-interactive CLI options, fixed the off-by-one `range(0, 19)` -> `range(20)` draw count in `singlets.py` and `reactive.py`, and aligned Q5 tie handling (`<=`) with `newbag.py`.
-- **3D Visualization (`viewer/`)**: Added a cross-distro Linux C++17 + raylib 5.5 interactive 3D sphere renderer with orbital camera, $R_g$ overlay, `--generate` integration, headless-friendly `--screenshot`, and CTest unit tests.
+- **3D Visualization (`viewer/`)**: Added a cross-distro Linux C++17 + raylib 5.5 interactive 3D sphere renderer with orbital camera, $R_g$ overlay, `--generate` integration, headless-friendly `--screenshot`, and unit tests.

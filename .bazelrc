@@ -1,0 +1,10 @@
+# Use C++17 for C++ targets only (never --copt, which breaks C99 compilation in raylib)
+build --cxxopt=-std=c++17
+build --host_cxxopt=-std=c++17
+
+common --enable_bzlmod
+test --test_output=errors
+
+build:opt --compilation_mode=opt
+
+try-import %workspace%/user.bazelrc

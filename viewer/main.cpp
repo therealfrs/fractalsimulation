@@ -267,10 +267,30 @@ bool parse_cli(int argc, char** argv, CliOptions& opts, std::string& error) {
   return true;
 }
 
+std::string resolve_user_path(const std::string& path, bool must_exist) {
+  namespace fs = std::filesystem;
+  if (path.empty()) {
+    return path;
+  }
+  const fs::path p(path);
+  if (p.is_absolute()) {
+    return path;
+  }
+  const char* bwd = std::getenv("BUILD_WORKING_DIRECTORY");
+  if (bwd != nullptr && *bwd != '\0') {
+    const fs::path candidate = fs::path(bwd) / p;
+    std::error_code ec;
+    if (!must_exist || fs::exists(candidate, ec)) {
+      return candidate.string();
+    }
+  }
+  return path;
+}
+
 std::string resolve_fractal_binary(const std::string& explicit_path, const char* argv0) {
   namespace fs = std::filesystem;
   if (!explicit_path.empty()) {
-    return explicit_path;
+    return resolve_user_path(explicit_path, true);
   }
   std::vector<fs::path> candidates = {
       fs::path("../wxFracMap/fractal"),
@@ -648,6 +668,8 @@ int main(int argc, char** argv) {
     return 0;
   }
 
+  const std::string resolved_screenshot = resolve_user_path(opts.screenshot_path, false);
+
   LoadResult load_res;
   std::string source_label;
   if (opts.generate) {
@@ -661,10 +683,11 @@ int main(int argc, char** argv) {
     load_res = parse_aggregate_string(generated_text, "generated");
     source_label = "Generated (Df=" + opts.df_arg + ", kf=" + opts.kf_arg + ")";
   } else {
-    load_res = load_aggregate_file(opts.input_file);
-    source_label = std::filesystem::path(opts.input_file).filename().string();
+    const std::string input_path = resolve_user_path(opts.input_file, true);
+    load_res = load_aggregate_file(input_path);
+    source_label = std::filesystem::path(input_path).filename().string();
     if (source_label.empty()) {
-      source_label = opts.input_file;
+      source_label = input_path;
     }
   }
 
@@ -676,7 +699,7 @@ int main(int argc, char** argv) {
   const Aggregate& agg = load_res.aggregate;
   SetTraceLogLevel(LOG_WARNING);
 
-  const bool headless_shot = !opts.screenshot_path.empty();
+  const bool headless_shot = !resolved_screenshot.empty();
   unsigned int flags = FLAG_MSAA_4X_HINT;
   if (headless_shot) {
     flags |= FLAG_WINDOW_HIDDEN;
@@ -721,19 +744,19 @@ int main(int argc, char** argv) {
 
     Image img = LoadImageFromTexture(target.texture);
     ImageFlipVertical(&img);
-    const std::filesystem::path out_path(opts.screenshot_path);
+    const std::filesystem::path out_path(resolved_screenshot);
     if (out_path.has_parent_path()) {
       std::error_code ec;
       std::filesystem::create_directories(out_path.parent_path(), ec);
     }
-    const bool exported = ExportImage(img, opts.screenshot_path.c_str());
+    const bool exported = ExportImage(img, resolved_screenshot.c_str());
     UnloadImage(img);
     UnloadRenderTexture(target);
     unload_scene_resources(res);
     CloseWindow();
 
     if (!exported) {
-      std::cerr << "Error: failed to write screenshot to '" << opts.screenshot_path << "'.\n";
+      std::cerr << "Error: failed to write screenshot to '" << resolved_screenshot << "'.\n";
       return 1;
     }
     return 0;

@@ -1,0 +1,39 @@
+module(
+    name = "fractalsimulation",
+    version = "0.1.0",
+)
+
+bazel_dep(name = "platforms", version = "1.0.0")
+bazel_dep(name = "rules_cc", version = "0.2.31")
+bazel_dep(name = "rules_python", version = "2.5.2")
+bazel_dep(name = "rules_shell", version = "0.10.0")
+bazel_dep(name = "gcc_toolchain", version = "0.13.0")
+
+# Hermetic Python 3.13 toolchain
+python = use_extension("@rules_python//python/extensions:python.bzl", "python")
+python.defaults(python_version = "3.13")
+python.toolchain(python_version = "3.13")
+
+# Hermetic gfortran toolchain for MSTM v2.2.
+# Register ONLY :fortran_toolchain (not :all) so C/C++ keeps using the host
+# toolchain with system OpenGL/X11 headers required by the raylib 3D viewer.
+gcc_toolchains = use_extension("@gcc_toolchain//toolchain:module_extensions.bzl", "gcc_toolchains")
+gcc_toolchains.toolchain(
+    name = "gcc_toolchain_x86_64",
+    enable_fortran = True,
+    target_arch = "x86_64",
+)
+use_repo(gcc_toolchains, "gcc_toolchain_x86_64")
+
+register_toolchains("@gcc_toolchain_x86_64//:fortran_toolchain")
+
+# Raylib 5.5 for the 3D viewer
+http_archive = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_archive")
+
+http_archive(
+    name = "raylib",
+    build_file = "//third_party:raylib.BUILD",
+    sha256 = "aea98ecf5bc5c5e0b789a76de0083a21a70457050ea4cc2aec7566935f5e258e",
+    strip_prefix = "raylib-5.5",
+    urls = ["https://github.com/raysan5/raylib/archive/refs/tags/5.5.tar.gz"],
+)

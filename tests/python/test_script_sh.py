@@ -5,7 +5,7 @@ import subprocess
 import tempfile
 import unittest
 
-REPO_ROOT = Path(__file__).resolve().parents[2]
+REPO_ROOT = Path(__file__).absolute().parents[2]
 WXFRACMAP_DIR = REPO_ROOT / "wxFracMap"
 SCRIPT_SH = WXFRACMAP_DIR / "script.sh"
 
@@ -66,7 +66,7 @@ class TestScriptSh(unittest.TestCase):
                 text=True,
             )
             self.assertNotEqual(res.returncode, 0)
-            self.assertIn("make -C ../mstm-2.2", res.stderr)
+            self.assertIn("bazel build //mstm-2.2:mstm.out", res.stderr)
 
     def test_mocked_pipeline_with_local_and_parent_mstm(self):
         mock_fractal = (

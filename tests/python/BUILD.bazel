@@ -1,0 +1,28 @@
+load("@rules_python//python:defs.bzl", "py_test")
+
+py_test(
+    name = "test_monte_carlo",
+    srcs = ["test_monte_carlo.py"],
+    data = ["//monteCarlo:test_data"],
+    deps = ["//monteCarlo:monte_carlo_lib"],
+)
+
+py_test(
+    name = "test_regex",
+    srcs = ["test_regex.py"],
+    data = [
+        "//wxFracMap:mstm.inp",
+        "//wxFracMap:regex.py",
+    ],
+    deps = ["//wxFracMap:regex_lib"],
+)
+
+py_test(
+    name = "test_script_sh",
+    srcs = ["test_script_sh.py"],
+    data = [
+        "//wxFracMap:mstm.inp",
+        "//wxFracMap:regex.py",
+        "//wxFracMap:script.sh",
+    ],
+)

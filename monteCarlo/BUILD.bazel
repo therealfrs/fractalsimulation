@@ -1,0 +1,61 @@
+load("@rules_python//python:defs.bzl", "py_binary", "py_library")
+
+exports_files([
+    "newbag.py",
+    "q_out1e7.txt",
+    "quintets.py",
+    "reactive.py",
+    "singlets.py",
+])
+
+filegroup(
+    name = "test_data",
+    srcs = [
+        "newbag.py",
+        "q_out1e7.txt",
+        "quintets.py",
+        "reactive.py",
+        "singlets.py",
+    ],
+    visibility = ["//tests/python:__pkg__"],
+)
+
+py_library(
+    name = "monte_carlo_lib",
+    srcs = [
+        "newbag.py",
+        "quintets.py",
+        "reactive.py",
+        "singlets.py",
+    ],
+    imports = ["."],
+    visibility = ["//tests/python:__pkg__"],
+)
+
+py_binary(
+    name = "singlets",
+    srcs = ["singlets.py"],
+    main = "singlets.py",
+    visibility = ["//visibility:public"],
+)
+
+py_binary(
+    name = "reactive",
+    srcs = ["reactive.py"],
+    main = "reactive.py",
+    visibility = ["//visibility:public"],
+)
+
+py_binary(
+    name = "quintets",
+    srcs = ["quintets.py"],
+    main = "quintets.py",
+    visibility = ["//visibility:public"],
+)
+
+py_binary(
+    name = "newbag",
+    srcs = ["newbag.py"],
+    main = "newbag.py",
+    visibility = ["//visibility:public"],
+)

@@ -40,13 +40,21 @@ fi
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
+if [ -n "${BUILD_WORKING_DIRECTORY:-}" ] && [ -d "${BUILD_WORKING_DIRECTORY}" ]; then
+  cd "${BUILD_WORKING_DIRECTORY}"
+fi
+
 if [ -x "./fractal" ]; then
   FRACTAL_BIN="./fractal"
 elif [ -x "${SCRIPT_DIR}/fractal" ]; then
   FRACTAL_BIN="${SCRIPT_DIR}/fractal"
+elif [ -x "../bazel-bin/wxFracMap/fractal" ]; then
+  FRACTAL_BIN="../bazel-bin/wxFracMap/fractal"
+elif [ -x "${SCRIPT_DIR}/../bazel-bin/wxFracMap/fractal" ]; then
+  FRACTAL_BIN="${SCRIPT_DIR}/../bazel-bin/wxFracMap/fractal"
 else
-  echo "Error: fractal executable not found (checked ./fractal and ${SCRIPT_DIR}/fractal)." >&2
-  echo "Build it first with: make -C \"${SCRIPT_DIR}\"" >&2
+  echo "Error: fractal executable not found (checked ./fractal, ${SCRIPT_DIR}/fractal, and bazel-bin)." >&2
+  echo "Build it first with: bazel build //wxFracMap:fractal" >&2
   exit 1
 fi
 
@@ -67,9 +75,13 @@ elif [ -x "../mstm-2.2/mstm.out" ]; then
   MSTM_BIN="../mstm-2.2/mstm.out"
 elif [ -x "${SCRIPT_DIR}/../mstm-2.2/mstm.out" ]; then
   MSTM_BIN="${SCRIPT_DIR}/../mstm-2.2/mstm.out"
+elif [ -x "../bazel-bin/mstm-2.2/mstm.out" ]; then
+  MSTM_BIN="../bazel-bin/mstm-2.2/mstm.out"
+elif [ -x "${SCRIPT_DIR}/../bazel-bin/mstm-2.2/mstm.out" ]; then
+  MSTM_BIN="${SCRIPT_DIR}/../bazel-bin/mstm-2.2/mstm.out"
 else
-  echo "Error: mstm.out not found (checked ./mstm.out and ../mstm-2.2/mstm.out)." >&2
-  echo "Build MSTM first with: make -C ../mstm-2.2" >&2
+  echo "Error: mstm.out not found (checked ./mstm.out, ../mstm-2.2/mstm.out, and bazel-bin)." >&2
+  echo "Build MSTM first with: bazel build //mstm-2.2:mstm.out" >&2
   exit 1
 fi
 

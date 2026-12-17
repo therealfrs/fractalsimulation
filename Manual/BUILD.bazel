@@ -1,0 +1,15 @@
+exports_files([
+    "presentation/fractals/1.28-8.3-500.csv",
+    "presentation/fractals/1.5-1.0-100.csv",
+    "presentation/fractals/1.82-2.3-300.csv",
+    "presentation/fractals/1.90-2.3-5000.csv",
+])
+
+filegroup(
+    name = "sample_fractals",
+    srcs = glob([
+        "presentation/fractals/*.csv",
+        "presentation/fractals/*.txt",
+    ]),
+    visibility = ["//visibility:public"],
+)

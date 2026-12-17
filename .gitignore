@@ -21,6 +21,10 @@ wxFracMap/fort.*
 # Viewer build directory
 viewer/build/
 
+# Bazel build outputs & local overrides
+/bazel-*
+user.bazelrc
+
 # IDE and editor artifacts
 *~
 *.swp

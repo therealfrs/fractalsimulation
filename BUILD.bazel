@@ -1,0 +1,23 @@
+alias(
+    name = "fractal",
+    actual = "//wxFracMap:fractal",
+    visibility = ["//visibility:public"],
+)
+
+alias(
+    name = "batchimage",
+    actual = "//wxFracMap:batchimage",
+    visibility = ["//visibility:public"],
+)
+
+alias(
+    name = "fractal-viewer",
+    actual = "//viewer:fractal-viewer",
+    visibility = ["//visibility:public"],
+)
+
+alias(
+    name = "mstm",
+    actual = "//mstm-2.2:mstm.out",
+    visibility = ["//visibility:public"],
+)
