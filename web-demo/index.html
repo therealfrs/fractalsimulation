@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Fractal Aggregate &amp; Light Scattering Lab — FracMAP + MSTM v2.2</title>
+  <meta name="description" content="Interactive 3D soot fractal aggregate generator (FracMAP), live 2D TEM micrograph analyzer, 3D structure factor S(q), and MSTM v2.2 electromagnetic scattering explorer.">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23ffffff' stroke='%23800000' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='4.2' fill='%23800000'/%3E%3Ccircle cx='10' cy='12' r='3.2' fill='%231d4e89'/%3E%3Ccircle cx='22' cy='13' r='3.2' fill='%231f7a8c'/%3E%3Ccircle cx='15' cy='23' r='3.2' fill='%23c47d14'/%3E%3Ccircle cx='22' cy='21' r='2.6' fill='%23252423'/%3E%3C/svg%3E">
+  <script>
+    (function () {
+      var params = new URLSearchParams(window.location.search);
+      var embed = params.get('embed');
+      if (embed === '1' || embed === 'true') {
+        document.documentElement.classList.add('embed-mode');
+      }
+    })();
+  </script>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="app-shell page">
+    <header class="app-header">
+      <div class="brand-group">
+        <h1 class="app-title">Fractal Aggregate &amp; Scattering Lab <span class="handle">(FracMAP + MSTM v2.2)</span></h1>
+        <p class="app-subtitle">3D tunable soot morphology, live projected TEM analysis, and exact multi-sphere light scattering</p>
+      </div>
+      <div class="header-actions">
+        <div class="preset-strip" id="preset-chips" role="group" aria-label="Thesis aggregate presets"></div>
+        <button type="button" id="btn-embed" class="btn btn-secondary btn-sm">
+          <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path d="M5.5 4L1.5 8L5.5 12M10.5 4L14.5 8L10.5 12" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" stroke-linejoin="miter"/>
+          </svg>
+          <span>Embed</span>
+        </button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <section class="stage-column" aria-label="3D Simulation Stage and Physics Analysis">
+        <div class="viewport-card" id="viewport-dropzone">
+          <canvas id="viewport-canvas" aria-label="Interactive 3D fractal aggregate viewport"></canvas>
+
+          <div class="viewport-hud">
+            <div class="hud-telemetry">
+              <div class="hud-header-row">
+                <span class="hud-badge" id="hud-source">Loading…</span>
+                <span class="hud-formula-inline">N = k<sub>f</sub>(R<sub>g</sub>/a)<sup>D<sub>f</sub></sup></span>
+              </div>
+              <dl class="hud-metrics">
+                <div class="hud-metric">
+                  <dt>N</dt>
+                  <dd id="hud-n">—</dd>
+                </div>
+                <div class="hud-metric">
+                  <dt>R<sub>g</sub></dt>
+                  <dd id="hud-rg" class="accent-maroon">—</dd>
+                </div>
+                <div class="hud-metric">
+                  <dt>Target R<sub>g</sub></dt>
+                  <dd id="hud-target-rg">—</dd>
+                </div>
+                <div class="hud-metric">
+                  <dt>D<sub>f</sub></dt>
+                  <dd id="hud-df" class="accent-navy">—</dd>
+                </div>
+                <div class="hud-metric">
+                  <dt>k<sub>f</sub></dt>
+                  <dd id="hud-kf" class="accent-teal">—</dd>
+                </div>
+              </dl>
+            </div>
+
+            <div class="hud-right">
+              <div class="camera-hint" aria-hidden="true">Drag: orbit &middot; Right-drag: pan &middot; Scroll: zoom</div>
+              <div class="embed-toolbar">
+                <select id="embed-preset-select" class="embed-select" aria-label="Select preset aggregate"></select>
+                <select id="embed-color-select" class="embed-select" aria-label="Select color mode">
+                  <option value="radial">Radial</option>
+                  <option value="growth">Growth</option>
+                  <option value="soot">Soot Carbon</option>
+                  <option value="elevation">Elevation</option>
+                </select>
+                <button type="button" id="embed-btn-rg" class="btn-embed-toggle active" title="Toggle Rg Sphere">R<sub>g</sub></button>
+                <button type="button" id="embed-btn-rotate" class="btn-embed-toggle" title="Toggle Auto-Rotate">Spin</button>
+                <button type="button" id="embed-btn-reset" class="btn-embed-toggle" title="Reset Camera">Reset</button>
+                <a id="embed-open-full" class="btn-embed-link" href="./" target="_blank" rel="noopener noreferrer" title="Open full interactive physics lab">Full Lab &#8599;</a>
+              </div>
+            </div>
+          </div>
+
+          <div class="drop-overlay" id="drop-overlay" hidden>
+            <div class="drop-overlay-inner">Drop <code>.pos</code> or <code>.csv</code> aggregate file to load</div>
+          </div>
+
+          <div class="playback-bar">
+            <button type="button" id="btn-play" class="btn-icon" aria-label="Play growth animation" title="Play / Pause monomer growth">
+              <svg id="icon-play" width="13" height="13" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+                <path d="M4 2.8v10.4a.6.6 0 0 0 .92.51l8.2-5.2a.6.6 0 0 0 0-1.02L4.92 2.29A.6.6 0 0 0 4 2.8Z"/>
+              </svg>
+              <svg id="icon-pause" width="13" height="13" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" hidden>
+                <rect x="3.5" y="2.5" width="3.2" height="11"/>
+                <rect x="9.3" y="2.5" width="3.2" height="11"/>
+              </svg>
+            </button>
+            <span class="playback-label">Growth</span>
+            <input type="range" id="playback-scrubber" class="scrubber-range" min="1" max="100" value="100" aria-label="Visible monomer growth step">
+            <span class="playback-count" id="playback-count">100 / 100</span>
+            <button type="button" id="btn-playback-end" class="btn-ghost-xs" title="Show complete aggregate">All</button>
+          </div>
+        </div>
+
+        <section class="analysis-section" aria-label="Physics Analysis">
+          <div class="analysis-header">
+            <div class="tab-bar" role="tablist" aria-label="Physics analysis views">
+              <button type="button" role="tab" id="tab-btn-micrograph" class="tab-btn active" aria-selected="true" aria-controls="panel-micrograph" data-tab="micrograph">
+                2D TEM Micrograph
+              </button>
+              <button type="button" role="tab" id="tab-btn-sf" class="tab-btn" aria-selected="false" aria-controls="panel-sf" data-tab="sf">
+                3D Structure Factor S(q)
+              </button>
+              <button type="button" role="tab" id="tab-btn-mstm" class="tab-btn" aria-selected="false" aria-controls="panel-mstm" data-tab="mstm">
+                MSTM v2.2 Light Scattering
+              </button>
+            </div>
+            <span class="analysis-status" id="analysis-status">Synced to 3D camera</span>
+          </div>
+
+          <!-- Tab 1: 2D TEM Micrograph -->
+          <div id="panel-micrograph" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-micrograph">
+            <div class="micrograph-layout">
+              <div class="micrograph-canvas-wrap">
+                <canvas id="micrograph-canvas" aria-label="Live 2D projected TEM micrograph"></canvas>
+              </div>
+              <div class="micrograph-telemetry">
+                <div class="telemetry-header">
+                  <span class="telemetry-title">Live Camera-Projected Silhouette</span>
+                  <label class="toggle-inline">
+                    <input type="checkbox" id="toggle-box-grid" checked>
+                    <span>Box-count grid</span>
+                  </label>
+                </div>
+                <dl class="stat-grid">
+                  <div class="stat-cell">
+                    <dt>N<sub>proj</sub></dt>
+                    <dd id="stat-nproj">—</dd>
+                  </div>
+                  <div class="stat-cell">
+                    <dt>Overlap</dt>
+                    <dd id="stat-overlap" class="accent-maroon">—</dd>
+                  </div>
+                  <div class="stat-cell">
+                    <dt>L<sub>max</sub></dt>
+                    <dd id="stat-lmax">—</dd>
+                  </div>
+                  <div class="stat-cell">
+                    <dt>2D R<sub>g</sub></dt>
+                    <dd id="stat-rg2d">—</dd>
+                  </div>
+                  <div class="stat-cell stat-cell-wide">
+                    <dt>2D Box-Counting D<sub>f</sub></dt>
+                    <dd>
+                      <span id="stat-box-df" class="accent-navy">—</span>
+                      <span class="stat-sub">R&sup2; = <span id="stat-box-r2">—</span></span>
+                    </dd>
+                  </div>
+                </dl>
+                <p class="panel-note">
+                  Orbit the 3D cluster to project along different viewing angles. Line-of-sight monomer occlusion hides primary spheres behind one another, biasing 2D silhouette D<sub>f</sub> below true 3D D<sub>f</sub>.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tab 2: 3D Structure Factor S(q) -->
+          <div id="panel-sf" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-sf" hidden>
+            <div class="chart-layout">
+              <div class="chart-canvas-wrap">
+                <canvas id="sf-canvas" aria-label="3D structure factor S(q) log-log plot"></canvas>
+              </div>
+              <div class="chart-sidebar">
+                <div class="telemetry-title">Debye 3D Structure Factor</div>
+                <dl class="stat-grid stat-grid-single">
+                  <div class="stat-cell">
+                    <dt>Measured D<sub>f</sub> (Fit)</dt>
+                    <dd id="stat-sf-df" class="accent-maroon">—</dd>
+                  </div>
+                  <div class="stat-cell">
+                    <dt>Target D<sub>f</sub></dt>
+                    <dd id="stat-sf-target-df" class="accent-navy">—</dd>
+                  </div>
+                  <div class="stat-cell">
+                    <dt>Fractal Slope</dt>
+                    <dd id="stat-sf-slope">—</dd>
+                  </div>
+                  <div class="stat-cell">
+                    <dt>Regression R&sup2;</dt>
+                    <dd id="stat-sf-r2">—</dd>
+                  </div>
+                  <div class="stat-cell">
+                    <dt>Fit Regime q</dt>
+                    <dd id="stat-sf-qrange">—</dd>
+                  </div>
+                </dl>
+                <p class="panel-note">
+                  In the intermediate fractal regime (R<sub>g</sub><sup>&minus;1</sup> &ll; q &ll; a<sup>&minus;1</sup>), S(q) scales as q<sup>&minus;D<sub>f</sub></sup>.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tab 3: MSTM v2.2 Light Scattering -->
+          <div id="panel-mstm" class="tab-panel doc-body" role="tabpanel" aria-labelledby="tab-btn-mstm" hidden>
+            <div class="mstm-meta-bar" id="mstm-meta">
+              Loading precomputed MSTM v2.2 electromagnetic scattering runs…
+            </div>
+            <div class="mstm-layout">
+              <div class="chart-canvas-wrap mstm-chart-wrap">
+                <canvas id="mstm-canvas" aria-label="MSTM v2.2 scattering phase function S11 plot"></canvas>
+              </div>
+              <div class="mstm-table-wrap">
+                <table class="mstm-table">
+                  <thead>
+                    <tr>
+                      <th>Morphology</th>
+                      <th>D<sub>f</sub> / k<sub>f</sub> / N</th>
+                      <th>Q<sub>ext</sub></th>
+                      <th>Q<sub>abs</sub></th>
+                      <th>Q<sub>sca</sub></th>
+                      <th>SSA</th>
+                      <th>g</th>
+                      <th></th>
+                    </tr>
+                  </thead>
+                  <tbody id="mstm-runs-body"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+      </section>
+
+      <aside class="controls-panel" aria-label="Aggregate Generation and Display Controls">
+        <section class="control-card">
+          <div class="card-header">
+            <h2>FracMAP Generator</h2>
+            <span class="card-tag">Monte Carlo</span>
+          </div>
+
+          <div class="slider-field">
+            <div class="slider-label-row">
+              <label for="slider-df">Fractal Dimension D<sub>f</sub></label>
+              <output id="val-df" for="slider-df" class="mono-val">1.82</output>
+            </div>
+            <input type="range" id="slider-df" min="1.00" max="2.90" step="0.01" value="1.82">
+            <div class="slider-ticks"><span>1.00 chain</span><span>1.82 DLCA</span><span>2.90 dense</span></div>
+          </div>
+
+          <div class="slider-field">
+            <div class="slider-label-row">
+              <label for="slider-kf">Prefactor k<sub>f</sub></label>
+              <output id="val-kf" for="slider-kf" class="mono-val">1.30</output>
+            </div>
+            <input type="range" id="slider-kf" min="0.60" max="3.00" step="0.01" value="1.30">
+            <div class="slider-ticks"><span>0.60</span><span>1.30</span><span>3.00</span></div>
+          </div>
+
+          <div class="slider-field">
+            <div class="slider-label-row">
+              <label for="slider-n">Monomers N</label>
+              <output id="val-n" for="slider-n" class="mono-val">100</output>
+            </div>
+            <input type="range" id="slider-n" min="10" max="500" step="1" value="100">
+            <div class="slider-ticks"><span>10</span><span>250</span><span>500</span></div>
+          </div>
+
+          <div class="seed-row">
+            <label for="input-seed" class="seed-label">Seed</label>
+            <input type="number" id="input-seed" class="seed-input" value="1337" min="0" max="2147483647" step="1">
+            <button type="button" id="btn-generate" class="btn btn-primary btn-sm">Generate</button>
+            <button type="button" id="btn-randomize" class="btn btn-secondary btn-sm" title="Generate with a new random seed">Random</button>
+          </div>
+        </section>
+
+        <section class="control-card">
+          <div class="card-header">
+            <h2>Appearance &amp; Camera</h2>
+          </div>
+
+          <div class="field-block">
+            <span class="field-caption">Color Ramp</span>
+            <div class="segmented-control" id="color-mode-group" role="group" aria-label="Sphere color mode">
+              <button type="button" class="seg-btn active" data-mode="radial">Radial</button>
+              <button type="button" class="seg-btn" data-mode="growth">Growth</button>
+              <button type="button" class="seg-btn" data-mode="soot">Soot</button>
+              <button type="button" class="seg-btn" data-mode="elevation">Elevation</button>
+            </div>
+          </div>
+
+          <div class="toggle-list">
+            <label class="toggle-row">
+              <span>R<sub>g</sub> Reference Sphere</span>
+              <input type="checkbox" id="toggle-rg" checked>
+            </label>
+            <label class="toggle-row">
+              <span>Reference Grid &amp; Axes</span>
+              <input type="checkbox" id="toggle-grid" checked>
+            </label>
+            <label class="toggle-row">
+              <span>Auto-Rotate Camera</span>
+              <input type="checkbox" id="toggle-autorotate">
+            </label>
+          </div>
+
+          <button type="button" id="btn-reset-view" class="btn btn-secondary btn-full">Reset Camera View</button>
+        </section>
+
+        <section class="control-card">
+          <div class="card-header">
+            <h2>Import &amp; Export</h2>
+          </div>
+
+          <div class="upload-zone" id="panel-dropzone">
+            <input type="file" id="file-input" accept=".pos,.csv,.txt" hidden>
+            <button type="button" id="btn-upload-file" class="btn btn-secondary btn-full">
+              Upload .pos or .csv Aggregate
+            </button>
+            <p class="upload-hint">Or drag &amp; drop a MSTM <code>.pos</code> or <code>x,y,z</code> <code>.csv</code> file onto the viewport</p>
+            <div class="import-status" id="import-status" role="status" aria-live="polite"></div>
+          </div>
+
+          <div class="export-grid">
+            <button type="button" id="btn-export-pos" class="btn btn-secondary btn-sm">Export .pos</button>
+            <button type="button" id="btn-export-csv" class="btn btn-secondary btn-sm">Export .csv</button>
+            <button type="button" id="btn-export-png" class="btn btn-secondary btn-sm">PNG Shot</button>
+          </div>
+        </section>
+      </aside>
+    </main>
+
+    <footer class="app-footer">
+      <div class="footer-physics">
+        <code class="formula-chip">N = k<sub>f</sub> (R<sub>g</sub> / a)<sup>D<sub>f</sub></sup></code>
+        <span>Point-contacting non-overlapping monomer growth matching target R<sub>g</sub>(i) at each step.</span>
+      </div>
+      <div class="footer-attribution">
+        Based on <strong>Feras Aldahlawi's</strong> physics thesis (Seattle University, 2011–2012), coupling <strong>FracMAP</strong> (DRI / UNR) with <strong>MSTM v2.2</strong> (Mackowski &amp; Mishchenko).
+      </div>
+    </footer>
+  </div>
+
+  <!-- Embed Modal -->
+  <div class="modal-backdrop" id="embed-modal" role="dialog" aria-modal="true" aria-labelledby="embed-modal-title" hidden>
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="embed-modal-title">Embed Interactive 3D Widget</h2>
+        <button type="button" id="btn-close-embed" class="btn-icon" aria-label="Close embed dialog">
+          <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path d="M4 4L12 12M12 4L4 12" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/>
+          </svg>
+        </button>
+      </div>
+      <p class="modal-desc">
+        Paste this zero-dependency <code>&lt;iframe&gt;</code> snippet into any blog post or page (such as <code>therealfrs.github.io</code>). Adding <code>?embed=1</code> hides surrounding chrome and fills the frame cleanly.
+      </p>
+      <div class="embed-options-row">
+        <label class="embed-opt-field">
+          <span>Initial View</span>
+          <select id="modal-embed-preset"></select>
+        </label>
+        <label class="embed-opt-field">
+          <span>Height (px)</span>
+          <input type="number" id="modal-embed-height" value="520" min="300" max="1000" step="20">
+        </label>
+      </div>
+      <textarea id="embed-code" class="embed-textarea" rows="5" readonly spellcheck="false"></textarea>
+      <div class="modal-actions">
+        <a id="modal-embed-preview" class="btn btn-secondary btn-sm" href="./?embed=1" target="_blank" rel="noopener noreferrer">Preview ?embed=1</a>
+        <button type="button" id="btn-copy-embed" class="btn btn-primary btn-sm">Copy Snippet</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./src/app.js"></script>
+</body>
+</html>

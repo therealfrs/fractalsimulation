@@ -1,0 +1,39 @@
+load("@rules_shell//shell:sh_test.bzl", "sh_test")
+
+package(default_visibility = ["//visibility:public"])
+
+filegroup(
+    name = "web_demo_files",
+    srcs = [
+        "README.md",
+        "index.html",
+        "src/app.js",
+        "src/charts.js",
+        "src/physics.js",
+        "src/renderer.js",
+        "styles.css",
+    ] + glob(["data/*.json"]),
+)
+
+genrule(
+    name = "run_physics_test_sh",
+    outs = ["run_physics_test.sh"],
+    cmd = "\n".join([
+        "cat <<'EOF' > $@",
+        "#!/usr/bin/env bash",
+        "set -euo pipefail",
+        "exec node --test web-demo/tests/physics.test.mjs",
+        "EOF",
+        "chmod +x $@",
+    ]),
+    executable = True,
+)
+
+sh_test(
+    name = "physics_test",
+    srcs = [":run_physics_test_sh"],
+    data = [
+        "src/physics.js",
+        "tests/physics.test.mjs",
+    ] + glob(["data/*.json"]),
+)
