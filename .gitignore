@@ -1,0 +1,40 @@
+# Compiled objects, dependency files, Fortran modules, and binaries
+*.o
+*.d
+*.mod
+*.a
+*.so
+*.dSYM/
+wxFracMap/fractal
+wxFracMap/batchimage
+wxFracMap/mstm.out
+mstm-2.2/mstm.out
+tests/cpp/bin/
+tests/cpp/test_runner
+
+# Runtime temporary/output files
+wxFracMap/positions.pos
+wxFracMap/nf-temp.dat
+wxFracMap/amn_temp.dat
+wxFracMap/fort.*
+
+# Viewer build directory
+viewer/build/
+
+# IDE and editor artifacts
+*~
+*.swp
+*.suo
+*.user
+*.mode1v3
+*.pbxuser
+
+# Python cache
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Coverage artifacts
+*.gcno
+*.gcda
+*.gcov
