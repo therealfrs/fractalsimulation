@@ -5,13 +5,13 @@
  * Date: September 06, 2007
  */
 
-#ifndef _SETTINGS_H
-#define _SETTINGS_H
+#ifndef WXFRACMAP_SETTINGS_H
+#define WXFRACMAP_SETTINGS_H
 
-#include <vector>
+#include <cmath>
 #include <cstdlib>
-#include <math.h>
-#include <time.h>
+#include <ctime>
+#include <vector>
 
 typedef float GLfloat;
 typedef double GLdouble;
@@ -31,11 +31,8 @@ const int MAX_MONOMER_TRIES = 1000;
 const int PRECISION = 40;
 const int NUM_COLORS = 8;
 
-const double PI = 3.14159;
+const double PI = 3.14159265358979323846;
 
-//const int CORRELATION_PRECISION = 500;
 const int PARTS_PER_RADIUS = 10;
-//const double SHELL_RADIUS = 2.0 * MEAN_RADIUS / PARTS_PER_RADIUS;
-//const double CORRELATION_INCR = MEAN_RADIUS / PARTS_PER_RADIUS / 2;
 const double FILTER_DEPTH = MEAN_RADIUS;
 #endif
